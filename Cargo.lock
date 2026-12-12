@@ -100,7 +100,7 @@ dependencies = [
 [[package]]
 name = "magnetar-component-api"
 version = "0.1.0"
-source = "git+https://github.com/astorise/magnetar-component-api?rev=87d7b678ac303bdf59c747cdb545e5d421bb8e29#87d7b678ac303bdf59c747cdb545e5d421bb8e29"
+source = "git+https://github.com/astorise/magnetar-component-api?rev=94b0fcae8a79663dc64681407fe2245bf5ebdcaf#94b0fcae8a79663dc64681407fe2245bf5ebdcaf"
 dependencies = [
  "wit-bindgen",
 ]

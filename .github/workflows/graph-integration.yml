@@ -22,6 +22,6 @@ jobs:
       - name: Build Component Model artifact
         run: cargo +1.100.0 build --locked --release --target wasm32-wasip2
       - name: Install wasm-tools
-        uses: taiki-e/install-action@30264b643e8bbb7266b142f3c35374d9f82a64b9 # wasm-tools
+        uses: taiki-e/install-action@49a1f663e3f540ef8bd63b8ebede760162738b96 # wasm-tools
       - name: Validate Component Model artifact
         run: wasm-tools validate target/wasm32-wasip2/release/magnetar_component_Llama.wasm --features component-model

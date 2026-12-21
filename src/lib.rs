@@ -40,7 +40,15 @@
 //! graphs. The adapter to the contract's `graph-builder` and `model-config`
 //! Capabilities is enabled for WebAssembly, or with the `bindings` feature.
 
+// Package name `magnetar-component-Llama` is intentionally preserved because
+// Magnetar's `tools/qualify_component.sh` and `downstream-nightly.yml` expect
+// `magnetar_component_Llama.wasm`. Re-enable `non_snake_case` inside the
+// modules so internal items remain checked.
+#![allow(non_snake_case)]
+
+#[warn(non_snake_case)]
 pub mod plan;
 
 #[cfg(any(target_arch = "wasm32", feature = "bindings"))]
+#[warn(non_snake_case)]
 mod component;

@@ -145,6 +145,11 @@ which builds this Component for the Component Model inside a Magnetar checkout,
 in place of the one Magnetar pins, validates it and runs the Runtime's tests that
 consume it (`tools/qualify_component.sh list`, in Magnetar, says which). The
 tests stay in Magnetar; this repository only names the Component (`llama`).
+`magnetar-component.qualification.yaml` declares the 1.21.0 imports of the
+fresh artifact, including the types-only `expert-popularity` interface. The
+qualification script injects the artifact's real digest into the template;
+Runtime registration still checks that digest and every import against the
+executable.
 
 Clippy is not run here: the package name fails the `non_snake_case` lint on
 the crate name. `cargo-deny` is not run either: the two shared crates are git

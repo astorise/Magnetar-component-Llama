@@ -16,7 +16,7 @@ The Component requires the checkpoint activation to be known and equal to
 `silu`. It rejects unknown activations, other activation functions and YaRN.
 
 **Real, configurable Model Component.** Implements the same
-`magnetar:model-component-graph@1.8.0` `model-component-graph-producer`
+`magnetar:model-component-graph@1.21.0` `model-component-graph-producer`
 world [`components/qwen`](https://github.com/astorise/Magnetar-component-Qwen)
 implements, with structurally identical graph-building logic: Llama (1/2/3)
 and Qwen2/2.5 are both real, well-documented instances of the same
@@ -39,13 +39,58 @@ only graph-production authority.
 ## Governing contract
 
 Implements `model-component-graph-contract` (`magnetar:model-component-
-graph@1.8.0`), the same WIT interface `components/qwen` targets -- see
+graph@1.21.0`), the same WIT interface `components/qwen` targets -- see
 that Component's README and the main
 [Magnetar](https://github.com/astorise/Magnetar) repository's
 `openspec/specs/model-component-graph-contract/spec.md` for the full
 contract. Llama-specific requirements (real checkpoint compatibility,
 tokenizer family, adapter/quantization scope) are tracked in the main
 repository's `llama-model-component` capability spec.
+
+## Exported graphs
+
+The Component implements the whole `model-component-graph-producer` world of
+contract 1.21.0. The four exports added since 1.8.0:
+
+- `build-prefill-graph-with-history(sequence-length, cached-token-count)`
+  (1.19.0): a prefill of the real tokens that follow exactly
+  `cached-token-count` committed ones -- the prefill phase at the absolute
+  first position the count declares, appending the pass's keys and values to
+  the history it reads. The length comes first, the count second.
+- `build-prefill-graph-segment-with-history(sequence-length,
+  cached-token-count, start-layer, end-layer)` (1.19.0): its layer-segment
+  counterpart, with the same `[start-layer, end-layer)` boundaries; a segment
+  starting past layer 0 begins from a declared `hidden_states_in` input.
+- `build-extend-graph(cached-token-count, sequence-length)` (1.21.0): a
+  decode-phase pass of `sequence-length` new positions at the cached boundary,
+  for speculative decoding and multi-token prediction. The count comes first,
+  the length second -- the opposite order from the history prefill.
+  `build-decode-graph(cached-token-count)` delegates to
+  `build-extend-graph(cached-token-count, 1)` -- the pair the contract
+  requires to be source-identical.
+- `expert-priors()` (1.20.0): answers `none`. Llama bundles no expert
+  rankings; answering `none` requires no architecture fields, and the Runtime
+  records it as "no ranking served". No ranking is fabricated.
+
+Whether a graph appends to the KV history is an explicit input to the graph
+builder (`Segment::kv_append` in `src/plan.rs`), not inferred from the phase:
+a history prefill appends too, which is why the field exists.
+
+**Evidence, and its limits.** These graphs are pinned by host-side golden
+tests (`tests/golden/`) that record every graph-builder call the builder
+makes, and the new exports' argument order by native unit tests of the pure
+mapping helpers in `src/component.rs`; the crate is also built for
+`wasm32-wasip2` and validated as a Component Model artifact (see
+`graph-integration.yml`). No Runtime has dispatched the new exports against a
+live Model Instance yet -- that qualification waits on the Runtime's
+contract-1.21 authorization -- so nothing here claims native Guest
+invocation, Runtime dispatch, Wasmtime linking, or GPU/Provider attention
+evidence.
+
+The dense-Llama builder does not yet have a declared-configuration refusal
+gate for mixture-of-experts, expert routing/normalization, or geodesic-hybrid
+forms. That gap predates this contract migration and needs a separate
+follow-up; support for those forms is not claimed here.
 
 ## Relationship to magnetar-runtime
 
@@ -60,9 +105,9 @@ commit (`repositories.lock`) and places it at `components/llama`.
 The graph IR (`Phase`, `KvRole`, `Value`, `Attr`, `Kv`, `Node`), the `GraphSink`
 the builder writes to and the adapter to the contract's `graph-builder` come from
 [`magnetar-component-sdk`](https://github.com/astorise/magnetar-component-sdk),
-and the contract itself (the WIT file and its generated bindings, version 1.8.0)
-from [`magnetar-component-api`](https://github.com/astorise/magnetar-component-api)
-with its `v1_8` feature. Both are git dependencies pinned by commit while they
+and the contract itself (the WIT file and its generated bindings, version
+1.21.0) from [`magnetar-component-api`](https://github.com/astorise/magnetar-component-api)
+with its `v1_21` feature. Both are git dependencies pinned by commit while they
 are in development, and published once stable. `src/plan.rs` keeps only what is
 specific to Llama: the configuration and the graph; `src/component.rs` reads the
 Runtime's `model-config` and calls the builder.

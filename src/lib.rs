@@ -1,5 +1,5 @@
 //! Production, configurable Llama Model Component
-//! (`magnetar:model-component-graph@1.8.0`).
+//! (`magnetar:model-component-graph@1.21.0`).
 //!
 //! Builds prefill and decode Execution Graphs for whatever Llama-compatible
 //! architecture the active Model Instance was loaded with, via the
@@ -28,7 +28,7 @@
 //! Architecture dimensions (hidden size, layer count, head counts, head
 //! dimension, vocabulary size, RMSNorm epsilon, RoPE parameters, tied
 //! embeddings, attention bias) are queried from `model-config` at the start
-//! of each `build-prefill-graph`/`build-decode-graph` call, not compiled-in
+//! of each graph-building export's call, not compiled-in
 //! constants: the same Component binary produces a configuration-correct
 //! graph for any compatible Llama checkpoint the Runtime has bound
 //! configuration for.

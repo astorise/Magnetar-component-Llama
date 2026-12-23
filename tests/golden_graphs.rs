@@ -12,6 +12,11 @@
 //!
 //! The test uses only the crate's public `plan` API, so it holds across the
 //! change of the types behind it.
+//!
+//! The history-prefill and extend goldens (`prefill_tiny_with_history`,
+//! `prefill_tiny_history_middle_segment`, `extend_tiny_multi_token`) were
+//! recorded later, from this same builder through the SDK's `GraphSink`, when
+//! the contract gained those passes.
 
 use magnetar_component_Llama::plan::{
     BandedRopeScaling, Config, GraphSink, KvRole, Node, Phase, RopeScaling, Segment, Value,
@@ -133,13 +138,21 @@ fn llama_3_2_1b() -> Config {
     }
 }
 
-fn segment(phase: Phase, sequence_length: u64, offset: u64, start: u32, end: u32) -> Segment {
+fn segment(
+    phase: Phase,
+    sequence_length: u64,
+    offset: u64,
+    start: u32,
+    end: u32,
+    kv_append: bool,
+) -> Segment {
     Segment {
         phase,
         sequence_length,
         position_offset: offset,
         start_layer: start,
         end_layer: end,
+        kv_append,
     }
 }
 
@@ -166,7 +179,7 @@ fn prefill_one_layer_without_bias() {
     check(
         "prefill_tiny_no_bias",
         &tiny(1, false, false),
-        segment(Phase::Prefill, 3, 0, 0, 1),
+        segment(Phase::Prefill, 3, 0, 0, 1, false),
     );
 }
 
@@ -175,7 +188,7 @@ fn decode_one_layer_without_bias() {
     check(
         "decode_tiny_no_bias",
         &tiny(1, false, false),
-        segment(Phase::Decode, 1, 11, 0, 1),
+        segment(Phase::Decode, 1, 11, 0, 1, true),
     );
 }
 
@@ -184,7 +197,7 @@ fn prefill_one_layer_with_attention_bias() {
     check(
         "prefill_tiny_attention_bias",
         &tiny(1, true, false),
-        segment(Phase::Prefill, 3, 0, 0, 1),
+        segment(Phase::Prefill, 3, 0, 0, 1, false),
     );
 }
 
@@ -193,7 +206,7 @@ fn decode_one_layer_with_attention_bias() {
     check(
         "decode_tiny_attention_bias",
         &tiny(1, true, false),
-        segment(Phase::Decode, 1, 11, 0, 1),
+        segment(Phase::Decode, 1, 11, 0, 1, true),
     );
 }
 
@@ -202,7 +215,7 @@ fn prefill_the_whole_two_layer_graph_with_tied_embeddings() {
     check(
         "prefill_tiny_two_layers_tied",
         &tiny(2, false, true),
-        segment(Phase::Prefill, 3, 0, 0, 2),
+        segment(Phase::Prefill, 3, 0, 0, 2, false),
     );
 }
 
@@ -211,7 +224,7 @@ fn decode_middle_segment() {
     check(
         "decode_tiny_middle_segment",
         &tiny(3, false, true),
-        segment(Phase::Decode, 1, 11, 1, 2),
+        segment(Phase::Decode, 1, 11, 1, 2, true),
     );
 }
 
@@ -220,7 +233,7 @@ fn decode_last_segment_aliases_the_embedding() {
     check(
         "decode_tiny_last_segment_tied",
         &tiny(3, false, true),
-        segment(Phase::Decode, 1, 11, 2, 3),
+        segment(Phase::Decode, 1, 11, 2, 3, true),
     );
 }
 
@@ -229,7 +242,7 @@ fn llama_3_2_1b_first_two_layers() {
     check(
         "llama_3_2_1b_prefill_layers_0_2",
         &llama_3_2_1b(),
-        segment(Phase::Prefill, 5, 0, 0, 2),
+        segment(Phase::Prefill, 5, 0, 0, 2, false),
     );
 }
 
@@ -238,6 +251,43 @@ fn llama_3_2_1b_last_two_layers() {
     check(
         "llama_3_2_1b_decode_layers_14_16",
         &llama_3_2_1b(),
-        segment(Phase::Decode, 1, 4096, 14, 16),
+        segment(Phase::Decode, 1, 4096, 14, 16, true),
+    );
+}
+
+/// A prefill pass over the tokens that follow a committed history: the
+/// prefill phase at the absolute first position the committed count declares,
+/// appending the pass's keys and values to the history it reads --
+/// `kv_append` explicit, since the phase alone no longer implies it.
+#[test]
+fn prefill_with_history_appends_at_the_absolute_offset() {
+    check(
+        "prefill_tiny_with_history",
+        &tiny(1, false, false),
+        segment(Phase::Prefill, 3, 11, 0, 1, true),
+    );
+}
+
+/// The layer-segment counterpart of a history prefill: a segment that starts
+/// past layer 0 begins from a declared `hidden_states_in` input, at the same
+/// absolute committed-token boundary, still appending.
+#[test]
+fn prefill_with_history_middle_segment_reads_hidden_states_in() {
+    check(
+        "prefill_tiny_history_middle_segment",
+        &tiny(3, false, true),
+        segment(Phase::Prefill, 3, 11, 1, 2, true),
+    );
+}
+
+/// A multi-token extend at the cached boundary: the decode phase with several
+/// new rows, the absolute first position the committed count declares,
+/// appending.
+#[test]
+fn extend_multi_token_appends_at_the_cached_boundary() {
+    check(
+        "extend_tiny_multi_token",
+        &tiny(1, false, false),
+        segment(Phase::Decode, 4, 11, 0, 1, true),
     );
 }

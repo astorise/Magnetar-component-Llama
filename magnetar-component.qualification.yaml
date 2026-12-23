@@ -1,0 +1,53 @@
+# Qualification template, not a publishable artifact manifest.
+# Magnetar's tools/qualify_component.sh injects the fresh build's digest.
+# Registration still validates every WIT import
+# against the executable, so this template must describe that exact contract.
+schema: magnetar-component-artifact
+schema_version: 1
+artifact:
+  kind: component
+  digest:
+    algorithm: sha256
+    value: "__COMPONENT_DIGEST__"
+component:
+  name: "magnetar.llama.real"
+  version: "0.1.2"
+  description: "The configurable, production Llama Model Component"
+  role: "llama-model-component"
+runtime:
+  magnetar:
+    min_version: "0.1.2"
+compatibility:
+  architecture_families:
+    - llama
+  artifact_formats:
+    - huggingface
+    - gguf
+wit:
+  imports:
+    - package: "magnetar:model-component-graph"
+      interface: "graph-builder"
+      version: "1.21.0"
+    - package: "magnetar:model-component-graph"
+      interface: "model-config"
+      version: "1.21.0"
+    - package: "magnetar:model-component-graph"
+      interface: "expert-popularity"
+      version: "1.21.0"
+  exports: []
+capabilities:
+  requires: []
+authority:
+  requires: []
+engine:
+  profile: "native"
+  features:
+    - component-model
+    - resource-limits
+publisher:
+  id: "local-dev"
+  name: "Local Development"
+source:
+  kind: "local"
+  uri: "./llama.component.wasm"
+signatures: []

@@ -53,8 +53,8 @@ pub struct Config {
     pub rope_scaling: Option<RopeScaling>,
 }
 
-/// Which graph to build: its phase, its rows, and the layers `[start_layer,
-/// end_layer)` it covers.
+/// Which graph to build: its phase, its rows, the layers `[start_layer,
+/// end_layer)` it covers, and whether it appends to the KV history.
 #[derive(Clone, Copy, Debug)]
 pub struct Segment {
     pub phase: Phase,
@@ -62,6 +62,11 @@ pub struct Segment {
     pub position_offset: u64,
     pub start_layer: u32,
     pub end_layer: u32,
+    /// Whether the graph appends its keys and values to the KV history.
+    /// Explicit, not derived from `phase`: a prefill pass over the tokens
+    /// that follow a committed history appends to it too, and the contract
+    /// lets a Component choose per graph.
+    pub kv_append: bool,
 }
 
 /// Maps a per-layer weight to the canonical Model Artifact tensor name
@@ -403,7 +408,9 @@ impl<S: GraphSink> Builder<'_, S> {
 /// the final norm and the LM head; an earlier one ends with the raw post-layer
 /// hidden state for a following segment to consume.
 ///
-/// A prefill graph does not append to the KV history and a decode graph does.
+/// Whether the graph appends to the KV history is `segment.kv_append`,
+/// declared explicitly rather than inferred from the phase: a prefill pass
+/// over the tokens that follow a committed history appends to it as well.
 ///
 /// # Errors
 ///
@@ -441,7 +448,7 @@ pub fn build_graph<S: GraphSink>(
         config,
         rope_scaling,
         sequence: sequence_length,
-        append: segment.phase == Phase::Decode,
+        append: segment.kv_append,
     };
 
     let mut hidden = if segment.start_layer == 0 {
